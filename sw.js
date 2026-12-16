@@ -1,4 +1,4 @@
-const CACHE = "fromis9-board-v2";
+const CACHE = "fromis9-board-v3";
 const ASSETS = [
   "./",
   "./index.html",

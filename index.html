@@ -61,7 +61,7 @@
   .app {
     max-width: 720px;
     margin: 0 auto;
-    padding: max(14px, env(safe-area-inset-top)) 16px calc(38px + env(safe-area-inset-bottom));
+    padding: max(14px, env(safe-area-inset-top)) 16px calc(88px + env(safe-area-inset-bottom));
   }
 
   /* ── 상단 타이틀 & 티켓팅 카운트다운 ─────────────────── */
@@ -130,38 +130,42 @@
     cursor: pointer;
   }
 
-  /* ── 세그먼트 탭 (iOS 스타일) ──────────────────────────── */
+  /* ── 하단 고정 탭 바 (iOS 스타일) ──────────────────────── */
   .main-tabs {
-    position: sticky;
-    top: 8px;
-    z-index: 10;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 2px;
-    margin: 12px 0 14px;
-    padding: 3px;
-    background: var(--soft);
-    border-radius: 12px;
-    border: 1px solid var(--line);
+    padding: 6px 10px max(8px, env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, .9);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border-top: 1px solid var(--line);
+  }
+  @media (prefers-color-scheme: dark) {
+    .main-tabs { background: rgba(28, 28, 30, .9); }
   }
   .main-tab {
-    min-height: 36px;
+    min-height: 44px;
     border: 0;
     background: transparent;
     color: var(--muted);
     font: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     padding: 6px 4px;
-    border-radius: 9px;
+    border-radius: 10px;
     cursor: pointer;
     white-space: nowrap;
   }
   .main-tab[aria-selected="true"] {
-    background: var(--card);
+    background: var(--soft);
     color: var(--ink);
     font-weight: 700;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
   }
 
   .panel[hidden] { display: none; }
@@ -623,7 +627,7 @@
     <p class="brand-sub">하영 · 지원 · 채영 · 나경 · 지헌</p>
   </header>
 
-  <section class="tk-card" aria-live="polite">
+  <section class="tk-card" style="margin-bottom:14px" aria-live="polite">
     <div class="tk-row">
       <span class="tk-label" id="tkLabel">팬미팅 선예매 오픈까지</span>
       <span class="tk-date" id="tkDate">12.21 (월) 20:00</span>
