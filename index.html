@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="fromis_9">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>프로미스나인 스케줄 보드</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f2f2f7;
+    --card: #ffffff;
+    --soft: #f2f2f7;
+    --ink: #111111;
+    --ink2: #3a3a3c;
+    --muted: #8e8e93;
+    --line: rgba(60, 60, 67, .12);
+    --accent: #111111;
+    --accent-fg: #ffffff;
+    --tint: #ff3b5c;
+    --tint-soft: rgba(255, 59, 92, .1);
+    --radius: 16px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000;
+      --card: #1c1c1e;
+      --soft: #2c2c2e;
+      --ink: #ffffff;
+      --ink2: #d1d1d6;
+      --muted: #8e8e93;
+      --line: rgba(255, 255, 255, .12);
+      --accent: #ffffff;
+      --accent-fg: #000000;
+      --tint: #ff4567;
+      --tint-soft: rgba(255, 69, 103, .16);
+    }
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    min-height: 100vh;
+  }
+
+  :focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+
+  .app {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: max(14px, env(safe-area-inset-top)) 16px calc(38px + env(safe-area-inset-bottom));
+  }
+
+  /* ── 상단 타이틀 & 티켓팅 카운트다운 ─────────────────── */
+  .top-bar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 2px 12px;
+  }
+  .brand-title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -.03em;
+    color: var(--ink);
+  }
+  .brand-sub { margin: 0; font-size: 12.5px; color: var(--muted); font-weight: 500; }
+
+  .tk-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+  }
+  .tk-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tk-label { font-size: 12px; font-weight: 700; color: var(--tint); }
+  .tk-date { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tk-clock {
+    margin: 4px 0 10px;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .tk-links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-solid {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 14px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .btn-outline {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: var(--soft);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  /* ── 세그먼트 탭 (iOS 스타일) ──────────────────────────── */
+  .main-tabs {
+    position: sticky;
+    top: 8px;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    margin: 12px 0 14px;
+    padding: 3px;
+    background: var(--soft);
+    border-radius: 12px;
+    border: 1px solid var(--line);
+  }
+  .main-tab {
+    min-height: 36px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 4px;
+    border-radius: 9px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .main-tab[aria-selected="true"] {
+    background: var(--card);
+    color: var(--ink);
+    font-weight: 700;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+  }
+
+  .panel[hidden] { display: none; }
+
+  /* ── 공통 카드 ─────────────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .card + .card { margin-top: 12px; }
+  .chead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .card h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--ink);
+  }
+  .count { font-size: 12.5px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* ── 팬미팅 포스터 카드 ────────────────────────────────── */
+  .poster-card {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    align-items: start;
+  }
+  .poster-img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: 10px;
+    display: block;
+  }
+  .poster-body { min-width: 0; }
+  .poster-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--tint);
+    background: var(--tint-soft);
+    padding: 2px 8px;
+    border-radius: 6px;
+    margin-bottom: 6px;
+  }
+  .poster-title { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+  .poster-meta { margin: 5px 0 0; font-size: 12.5px; color: var(--ink2); }
+  .poster-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  .poster-actions { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .going {
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--soft);
+    color: var(--ink2);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .going .box {
+    width: 14px; height: 14px;
+    border-radius: 4px;
+    border: 1.5px solid var(--muted);
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    color: transparent;
+  }
+  .going[aria-pressed="true"] {
+    background: var(--tint-soft);
+    border-color: transparent;
+    color: var(--tint);
+  }
+  .going[aria-pressed="true"] .box {
+    background: var(--tint);
+    border-color: var(--tint);
+    color: #fff;
+  }
+
+  /* ── 일정 리스트 ───────────────────────────────────────── */
+  .sched-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .sub-tabs { display: flex; gap: 6px; }
+  .sub-tab {
+    min-height: 32px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--muted);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 4px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .sub-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+
+  .add-sched-form {
+    margin-bottom: 12px;
+    padding: 14px;
+    border-radius: var(--radius);
+    background: var(--card);
+    border: 1px solid var(--line);
+    display: grid;
+    gap: 8px;
+  }
+  .add-sched-form[hidden] { display: none; }
+  .f-row { display: grid; grid-template-columns: 1fr 110px; gap: 8px; }
+  .f-inp {
+    min-height: 40px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    width: 100%;
+  }
+
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .sched {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 12px;
+    padding: 13px 14px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .sched.past { opacity: .55; }
+  .dbox {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 4px;
+    border-radius: 10px;
+    background: var(--soft);
+    align-self: start;
+    text-align: center;
+  }
+  .dm { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+  .dd { font-size: 19px; font-weight: 800; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .dw { font-size: 10.5px; color: var(--muted); }
+
+  .sbody { min-width: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--soft);
+    color: var(--ink2);
+    font-variant-numeric: tabular-nums;
+  }
+  .chip.dday { background: var(--tint-soft); color: var(--tint); }
+  .chip.today { background: var(--tint); color: #fff; }
+  .chip.anniv { background: rgba(245, 158, 11, .14); color: #d97706; }
+
+  .stitle { margin: 0; font-size: 14.5px; font-weight: 700; line-height: 1.38; color: var(--ink); }
+  .smeta { margin: 4px 0 0; font-size: 12.5px; color: var(--ink2); }
+  .snote { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .reflink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    color: var(--tint);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .sfoot { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .del-sched { border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 6px; }
+
+  /* ── 월간 달력 ─────────────────────────────────────────── */
+  .cal-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .cal-title { font-size: 16px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .cal-nav { display: flex; gap: 6px; }
+  .cal-btn {
+    min-width: 32px; min-height: 32px;
+    border: 1px solid var(--line);
+    background: var(--soft);
+    color: var(--ink);
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    text-align: center;
+  }
+  .cal-dow {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 4px 0 6px;
+  }
+  .cal-dow:first-child { color: var(--tint); }
+  .cal-day {
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 0;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .cal-day.empty { cursor: default; }
+  .cal-day.sun { color: var(--tint); }
+  .cal-day.today .cal-num {
+    background: var(--tint-soft);
+    color: var(--tint);
+    border-radius: 999px;
+    padding: 1px 7px;
+  }
+  .cal-day.selected {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .cal-day.selected.today .cal-num {
+    background: transparent;
+    color: var(--accent-fg);
+  }
+  .cal-dots { display: flex; gap: 2.5px; height: 5px; align-items: center; }
+  .cal-dot { width: 4.5px; height: 4.5px; border-radius: 50%; background: var(--tint); }
+  .cal-day.selected .cal-dot { background: var(--accent-fg); }
+  .cal-dot.anniv { background: #d97706; }
+
+  /* ── 음악 & 공연장 탭 ─────────────────────────────────── */
+  .song-list { display: grid; gap: 10px; }
+  .song-item {
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--soft);
+    display: grid;
+    gap: 8px;
+  }
+  .song-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .song-head b { font-size: 14px; color: var(--ink); }
+  .song-head span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .song-item audio { width: 100%; height: 36px; }
+  .song-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .song-foot a { font-size: 12px; font-weight: 600; color: var(--tint); text-decoration: none; }
+  .song-foot small { font-size: 11px; color: var(--muted); }
+
+  .venue-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .venue-meta { margin: 0 0 10px; font-size: 13px; color: var(--ink2); }
+  .map-frame { width: 100%; height: 240px; border: 0; border-radius: 12px; background: var(--soft); }
+  .venue-links { display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+
+  /* ── 멤버 카드 ─────────────────────────────────────────── */
+  .member-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .member-card-btn {
+    width: 100%;
+    min-height: 72px;
+    padding: 12px 14px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    text-align: left;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  .m-ava { width: 50px; height: 50px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; object-position: center 15%; }
+  .m-info { flex: 1; min-width: 0; }
+  .m-name { font-size: 15px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+  .m-name small { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .m-role { margin-top: 2px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-arrow { font-size: 18px; color: var(--muted); flex: 0 0 auto; }
+
+  /* ── 투표 · 준비물 · 메모 ──────────────────────────────── */
+  .vote-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--soft);
+  }
+  .vote-info b { display: block; font-size: 14px; color: var(--ink); }
+  .vote-info small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .vote-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+  .chks { list-style: none; margin: 0; padding: 0; }
+  .chkrow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .chkrow:last-child { border-bottom: 0; }
+  .chkmain { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; padding: 11px 0; cursor: pointer; }
+  .chkmain input { position: absolute; opacity: 0; pointer-events: none; }
+  .chkbox {
+    width: 20px; height: 20px; flex: 0 0 auto;
+    border-radius: 50%;
+    border: 1.5px solid var(--muted);
+    display: grid;
+    place-items: center;
+  }
+  .tick { font-size: 11px; color: transparent; font-weight: 700; }
+  .chkmain input:checked + .chkbox { background: var(--tint); border-color: var(--tint); }
+  .chkmain input:checked + .chkbox .tick { color: #fff; }
+  .chklabel { font-size: 14px; color: var(--ink); }
+  .chkmain input:checked ~ .chklabel { color: var(--muted); text-decoration: line-through; }
+  .del { min-width: 32px; min-height: 32px; border: 0; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; }
+
+  .addrow { display: flex; gap: 8px; margin-top: 10px; }
+  .addinput {
+    flex: 1; min-width: 0; min-height: 40px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+  }
+  .addbtn {
+    min-height: 40px; border: 0;
+    background: var(--accent); color: var(--accent-fg);
+    font: inherit; font-size: 13px; font-weight: 700;
+    padding: 8px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap;
+  }
+
+  .memo {
+    width: 100%; min-height: 96px; resize: vertical;
+    font: inherit; font-size: 14px; line-height: 1.5;
+    padding: 11px; margin-top: 8px;
+    border-radius: 10px; border: 1px solid var(--line);
+    background: var(--soft); color: var(--ink);
+  }
+  .memo::placeholder { color: var(--muted); }
+
+  .actions { display: grid; gap: 8px; margin-top: 12px; }
+  .action {
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .action span.arrow { color: var(--muted); font-size: 17px; }
+
+  .empty {
+    margin: 0; padding: 24px 14px; text-align: center; font-size: 13.5px; color: var(--muted);
+    background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius);
+  }
+
+  /* ── 멤버 시트 ─────────────────────────────────────────── */
+  .sheet-wrap[hidden] { display: none; }
+  .sheet-wrap { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+  .scrim { position: absolute; inset: 0; border: 0; background: rgba(0, 0, 0, .52); }
+  .sheet {
+    position: relative; width: 100%; max-width: 560px; max-height: 86vh; overflow-y: auto;
+    background: var(--card); border-top-left-radius: 20px; border-top-right-radius: 20px;
+    padding: 12px 18px calc(24px + env(safe-area-inset-bottom));
+  }
+  .grip { width: 36px; height: 4px; border-radius: 999px; background: var(--line); margin: 0 auto 12px; }
+  .sheet-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .sheet-ava { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; object-position: center 15%; }
+  .sheet-title { flex: 1; min-width: 0; }
+  .sheet-title h3 { margin: 0; font-size: 17px; font-weight: 700; }
+  .sheet-title p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+  .sheet-close { min-width: 34px; min-height: 34px; border: 0; background: var(--soft); color: var(--ink2); border-radius: 999px; font-size: 18px; cursor: pointer; }
+  .sheet-body { padding-top: 12px; }
+  .sheet-sec { margin: 12px 0 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .clist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .crow { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; padding: 11px 12px; border-radius: 12px; background: var(--soft); }
+  .cdate { font-size: 11.5px; color: var(--muted); line-height: 1.35; font-variant-numeric: tabular-nums; }
+  .cdate b { display: block; color: var(--ink); font-size: 13px; font-weight: 700; }
+  .cmain { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .ctitle { font-size: 13.5px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+  .cnote { font-size: 12px; color: var(--muted); }
+  .clink { font-size: 12px; font-weight: 600; color: var(--tint); text-decoration: none; }
+
+  @media (min-width: 640px) {
+    .app { max-width: 760px; }
+    .sheet-wrap { align-items: center; }
+    .sheet { max-height: 84vh; border-radius: 20px; }
+    .grip { display: none; }
+  }
+  @media (min-width: 900px) {
+    .app { max-width: 880px; padding-left: 24px; padding-right: 24px; }
+    .member-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top-bar">
+    <h1 class="brand-title">fromis_9</h1>
+    <p class="brand-sub">하영 · 지원 · 채영 · 나경 · 지헌</p>
+  </header>
+
+  <section class="tk-card" aria-live="polite">
+    <div class="tk-row">
+      <span class="tk-label" id="tkLabel">팬미팅 선예매 오픈까지</span>
+      <span class="tk-date" id="tkDate">12.21 (월) 20:00</span>
+    </div>
+    <div class="tk-clock" id="tkClock">--일 --:--:--</div>
+    <div class="tk-links">
+      <a class="btn-solid" href="https://m.ticketlink.co.kr/product/67657">티켓링크 예매</a>
+      <a class="btn-outline" href="https://m.ticketlink.co.kr/help/notice/66796">선예매 인증 안내</a>
+    </div>
+  </section>
+
+  <nav class="main-tabs" role="tablist" aria-label="메뉴">
+    <button type="button" class="main-tab" role="tab" id="tab-schedule" data-main-tab="schedule" aria-controls="panel-schedule" aria-selected="true">일정</button>
+    <button type="button" class="main-tab" role="tab" id="tab-media" data-main-tab="media" aria-controls="panel-media" aria-selected="false">공연장</button>
+    <button type="button" class="main-tab" role="tab" id="tab-members" data-main-tab="members" aria-controls="panel-members" aria-selected="false">멤버</button>
+    <button type="button" class="main-tab" role="tab" id="tab-prep" data-main-tab="prep" aria-controls="panel-prep" aria-selected="false">투표·메모</button>
+  </nav>
+
+  <!-- 1. 일정 -->
+  <section class="panel" id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule">
+    <article class="poster-card">
+      <img class="poster-img" src="img/fanmeet-poster.jpg" alt="FROMIS ON AIR 친구 팬미팅 포스터">
+      <div class="poster-body">
+        <span class="poster-tag">2nd FANMEETING</span>
+        <h2 class="poster-title">[FROMIS ON AIR : 친구]</h2>
+        <p class="poster-meta">2027.01.23 (토) 18:00 · 01.24 (일) 16:00</p>
+        <p class="poster-note">경희대학교 평화의전당 · 티켓링크</p>
+        <div class="poster-actions">
+          <button type="button" class="going" data-going="fanmeet-2027-d1" aria-pressed="false">
+            <span class="box" aria-hidden="true">✓</span>참여
+          </button>
+          <a class="reflink" href="https://m.ticketlink.co.kr/product/67657">예매 페이지 ↗</a>
+        </div>
+      </div>
+    </article>
+
+    <section class="cal-card" aria-label="월간 달력">
+      <div class="cal-head">
+        <span class="cal-title" id="calTitle">2026년 12월</span>
+        <div class="cal-nav">
+          <button type="button" class="cal-btn" id="calPrev" aria-label="이전 달">‹</button>
+          <button type="button" class="cal-btn" id="calNext" aria-label="다음 달">›</button>
+        </div>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </section>
+
+    <div class="sched-bar">
+      <div class="sub-tabs" role="tablist" aria-label="일정 필터">
+        <button type="button" class="sub-tab" role="tab" data-filter="all" aria-selected="true">전체</button>
+        <button type="button" class="sub-tab" role="tab" data-filter="upcoming" aria-selected="false">예정</button>
+        <button type="button" class="sub-tab" role="tab" data-filter="anniv" aria-selected="false">기념일</button>
+      </div>
+      <button type="button" class="btn-outline" id="toggleAddSched" aria-expanded="false">+ 일정 추가</button>
+    </div>
+
+    <form class="add-sched-form" id="addSchedForm" hidden>
+      <div class="f-row">
+        <input class="f-inp" id="newDate" type="date" required aria-label="날짜">
+        <input class="f-inp" id="newTime" type="time" aria-label="시간">
+      </div>
+      <input class="f-inp" id="newTitle" type="text" placeholder="일정 제목" maxlength="60" required aria-label="일정 제목">
+      <input class="f-inp" id="newVenue" type="text" placeholder="장소 또는 메모 (선택)" maxlength="60" aria-label="장소 또는 메모">
+      <button type="submit" class="btn-solid">저장</button>
+    </form>
+
+    <ul class="list" id="list"></ul>
+  </section>
+
+  <!-- 2. 공연장 -->
+  <section class="panel" id="panel-media" role="tabpanel" aria-labelledby="tab-media" hidden>
+    <section class="card">
+      <div class="chead">
+        <h2>공연장 위치</h2>
+      </div>
+      <div class="venue-tabs">
+        <button type="button" class="sub-tab" data-venue="khu" aria-selected="true">경희대 평화의전당</button>
+        <button type="button" class="sub-tab" data-venue="kbs" aria-selected="false">KBS아레나</button>
+      </div>
+      <p class="venue-meta" id="venueAddr">서울 동대문구 경희대로 26 · 팬미팅 (1/23~24)</p>
+      <iframe id="venueMap" class="map-frame" title="공연장 지도" src="https://maps.google.com/maps?q=37.598647,127.052753&z=15&output=embed"></iframe>
+      <div class="venue-links">
+        <a class="reflink" id="venueGoogle" href="https://maps.google.com/?cid=18130190320619870280&g_mp=Cidnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLlNlYXJjaFRleHQQAhgEIAA">Google 지도에서 열기 ↗</a>
+        <a class="reflink" id="venueKakao" href="https://place.map.kakao.com/17561258">카카오맵으로 보기 ↗</a>
+      </div>
+    </section>
+  </section>
+
+  <!-- 3. 멤버 -->
+  <section class="panel" id="panel-members" role="tabpanel" aria-labelledby="tab-members" hidden>
+    <ul class="member-cards" id="memberCards"></ul>
+  </section>
+
+  <!-- 4. 투표 · 준비물 · 메모 -->
+  <section class="panel" id="panel-prep" role="tabpanel" aria-labelledby="tab-prep" hidden>
+    <section class="card">
+      <div class="chead">
+        <h2>한터뮤직어워즈 2026</h2>
+        <span class="count" id="voteStreak">누적 0일</span>
+      </div>
+      <div class="vote-box">
+        <div class="vote-info">
+          <b>1차 투표 (12.18 ~ 12.30)</b>
+          <small>본상 TOP 10 · 인기상 (후즈팬·엠넷플러스·쿠궁)</small>
+        </div>
+        <button type="button" class="going" id="voteTodayBtn" aria-pressed="false">
+          <span class="box" aria-hidden="true">✓</span><span id="voteTodayTxt">오늘 투표</span>
+        </button>
+      </div>
+      <div class="vote-links">
+        <a class="btn-solid" href="https://www.whosfan.com/">후즈팬 바로가기 ↗</a>
+        <a class="btn-outline" href="https://www.mnetplus.world/">엠넷플러스 ↗</a>
+        <a class="btn-outline" href="https://awards.hanteo.com/">공식 안내 ↗</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="chead">
+        <h2>현장 준비물</h2>
+        <span class="count" id="count">0 / 4</span>
+      </div>
+      <ul class="chks" id="chkList"></ul>
+      <form class="addrow" id="addForm" autocomplete="off">
+        <input class="addinput" id="addInput" type="text" placeholder="항목 추가" maxlength="60" aria-label="준비물 항목 추가">
+        <button type="submit" class="addbtn">추가</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>메모</h2>
+      <textarea class="memo" id="memo" placeholder="좌석, 동행, 예매 번호 등" aria-label="메모"></textarea>
+    </section>
+
+    
+  </section>
+
+  <div class="sheet-wrap" id="sheetWrap" hidden>
+    <button type="button" class="scrim" data-close="1" aria-label="닫기"></button>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetName">
+      <div class="grip" aria-hidden="true"></div>
+      <header class="sheet-head" id="sheetHead"></header>
+      <div class="sheet-body" id="sheetBody"></div>
+    </section>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var TZ = 9 * 60 * 60 * 1000;
+  var DAY = 24 * 60 * 60 * 1000;
+  var DOW = ["일", "월", "화", "수", "목", "금", "토"];
+
+  var BASE = [
+    { id: "kbs-2026-prerec", date: "2026-12-17", time: "18:10", title: "KBS 2026 가요대축제 글로벌 페스티벌 사전녹화", venue: "KBS아레나", note: "인원 체크 16:00~ · 1~150번", kind: "schedule" },
+    { id: "kbs-2026-live", date: "2026-12-18", time: "", title: "KBS 2026 가요대축제 본방송", venue: "", note: "본방송", kind: "schedule" },
+    { id: "hma-vote-start", date: "2026-12-18", time: "11:00", title: "한터뮤직어워즈 2026 1차 투표 시작", venue: "후즈팬·엠넷플러스·쿠궁", note: "12.18 ~ 12.30", kind: "schedule" },
+    { id: "fanmeet-2027-d1", date: "2027-01-23", time: "18:00", title: "fromis_9 2nd FANMEETING [FROMIS ON AIR : 친구] 1일차", venue: "경희대학교 평화의전당", note: "", kind: "schedule" },
+    { id: "fanmeet-2027-d2", date: "2027-01-24", time: "16:00", title: "fromis_9 2nd FANMEETING [FROMIS ON AIR : 친구] 2일차", venue: "경희대학교 평화의전당", note: "", kind: "schedule" },
+    { id: "fanmeet-2027-verify", date: "2026-12-16", time: "14:00", title: "[FROMIS ON AIR : 친구] 팬클럽 선예매 인증", venue: "티켓링크", note: "12/16 14:00 ~ 12/21 23:59 · 2026 flover MEMBERSHIP 인증 필수", url: "https://m.ticketlink.co.kr/help/notice/66796", kind: "schedule" },
+    { id: "fanmeet-2027-presale", date: "2026-12-21", time: "20:00", title: "[FROMIS ON AIR : 친구] 팬클럽 선예매 오픈", venue: "티켓링크", note: "20:00 ~ 23:59 · 회당 1인 1매 · VIP 154,000 / R 121,000 / S 110,000", url: "https://m.ticketlink.co.kr/product/67657", kind: "schedule" },
+    { id: "fanmeet-2027-general", date: "2026-12-22", time: "20:00", title: "[FROMIS ON AIR : 친구] 일반예매 오픈", venue: "티켓링크", note: "20:00~ · 회당 1인 2매(선예매 포함)", url: "https://m.ticketlink.co.kr/product/67657", kind: "schedule" },
+    { id: "mbc-gayo-2026", date: "2026-12-31", time: "20:50", title: "2026 MBC 가요대제전 : 샤라웃", venue: "MBC", note: "37팀 라인업 · 자정 카운트다운 생중계", url: "https://enews.imbc.com/News/RetrieveNewsInfo/528027", kind: "schedule" },
+    { id: "anniv-debut-9th", date: "2027-01-24", time: "", title: "프로미스나인 데뷔 9주년", venue: "", note: "2018.01.24 데뷔", kind: "anniversary" }
+  ];
+
+  var CHECKS = [
+    { key: "chk_id", label: "신분증 (본인 확인용)" },
+    { key: "chk_membership", label: "2026 flover MEMBERSHIP 모바일 카드" },
+    { key: "chk_lightstick", label: "공식 응원봉 Ver.2" },
+    { key: "chk_album", label: "앨범 · 음원 인증 또는 공방 카드" }
+  ];
+
+  var MEMBERS = [
+    { id: "hayoung", name: "하영", real: "송하영", img: "img/member-hayoung.jpg", role: "방판소녀들 MC",
+      items: [
+        { date: "2026-12-10", ch: "YouTube · 방판소녀들", title: "방판소녀들 시즌3 EP.02 — 로지텍 완판 도전", note: "PC방 편", url: "https://www.youtube.com/watch?v=ySKpZhQdd8c" },
+        { date: "2026-11-19", ch: "YouTube · 방판소녀들", title: "방판소녀들 시즌3 EP.01 — 베지밀 완판 도전", note: "목요일 19시 공개", url: "https://www.youtube.com/channel/UCEuVdpLKSyjQLFRT1kWd_4A" },
+        { dc: "고정", ch: "YouTube", title: "방판소녀들 메인 MC", note: "시즌1~3" }
+      ]
+    },
+    { id: "jiwon", name: "지원", real: "박지원", img: "img/member-jiwon.jpg", role: "복면가왕 · 워크돌 · 뮤지컬",
+      items: [
+        { date: "2026-12-13", time: "18:05", ch: "MBC", title: "복면가왕 : 황금마스크", note: "본방송", url: "https://x.com/realfromis_9/status/2132031520051179785" },
+        { date: "2026-12-09", ch: "YouTube · 워크맨", title: "워크돌 — 아정당 인테리어 알바", note: "나경과 함께 출연", url: "https://www.youtube.com/watch?v=RjoRkLrn4E0" },
+        { start: "2026-07-24", end: "2026-11-08", ch: "GS아트센터", title: "뮤지컬 헬스키친 — 앨리 역", note: "11/8 막공", url: "https://www.mk.co.kr/news/entertain/12202339" }
+      ]
+    },
+    { id: "chaeyoung", name: "채영", real: "이채영", img: "img/member-chaeyoung.jpg", role: "계약결혼 MC · 뷰티 모델",
+      items: [
+        { dc: "고정", ch: "MBC every1 · KBS Joy", title: "계약결혼 — MC (매주 월 22:30)", note: "9/28 첫방송", url: "https://x.com/realfromis_9/status/2132460597933666398" },
+        { date: "2026-12-14", ch: "줄리스초이스", title: "뷰티 브랜드 전속 모델 발탁", note: "새 뮤즈 공개", url: "https://x.com/realfromis_9/status/2132370263736262796" }
+      ]
+    },
+    { id: "nagyung", name: "나경", real: "이나경", img: "img/member-nagyung.jpg", role: "방판소녀들 MC · 워크돌",
+      items: [
+        { date: "2026-12-09", ch: "YouTube · 워크맨", title: "워크돌 — 아정당 인테리어 알바", note: "지원과 함께 출연", url: "https://www.youtube.com/watch?v=RjoRkLrn4E0" },
+        { dc: "고정", ch: "YouTube", title: "방판소녀들 메인 MC", note: "시즌1~3" }
+      ]
+    },
+    { id: "jiheon", name: "지헌", real: "백지헌", img: "img/member-jiheon.jpg", role: "벌거벗은 한국사2 · 너드 랩소디",
+      items: [
+        { dc: "예정", ch: "영화", title: "너드 랩소디 — 권나은 역 (주연)", note: "개봉 일정 미정", url: "https://www.dispatch.co.kr/2329767" },
+        { dc: "고정", ch: "역사 예능", title: "벌거벗은 한국사 시즌2 — 패널", note: "고정 출연" },
+        { date: "2026-09-26", ch: "JTBC", title: "아는 형님 추석 특집", note: "하영·채영과 함께 출연", url: "https://www.mt.co.kr/entertainment/2026/09/27/2026092622542961912" }
+      ]
+    }
+  ];
+
+  var VENUES = {
+    khu: {
+      addr: "서울 동대문구 경희대로 26 · 팬미팅 (1/23~24)",
+      src: "https://maps.google.com/maps?q=37.598647,127.052753&z=15&output=embed",
+      google: "https://maps.google.com/?cid=18130190320619870280&g_mp=Cidnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLlNlYXJjaFRleHQQAhgEIAA",
+      kakao: "https://place.map.kakao.com/17561258"
+    },
+    kbs: {
+      addr: "서울 강서구 공항대로 376 · KBS 가요대축제 사전녹화 (12/17)",
+      src: "https://maps.google.com/maps?q=37.556795,126.847864&z=15&output=embed",
+      google: "https://maps.google.com/?cid=2132156664661630338&g_mp=Cidnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLlNlYXJjaFRleHQQAhgEIAA",
+      kakao: "https://place.map.kakao.com/27305412"
+    }
+  };
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function dateParts(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ""));
+    return m ? { y: +m[1], mo: +m[2], d: +m[3] } : null;
+  }
+  function dayNum(y, mo, d) { return Math.floor(Date.UTC(y, mo - 1, d) / DAY); }
+  function dowOf(p) { return DOW[new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay()]; }
+  function startMs(it) {
+    var p = dateParts(it.date);
+    if (!p) return 0;
+    var hh = 0, mm = 0;
+    if (it.time) {
+      var t = /^(\d{1,2}):(\d{2})/.exec(it.time);
+      if (t) { hh = +t[1]; mm = +t[2]; }
+    }
+    return Date.UTC(p.y, p.mo - 1, p.d, hh, mm) - TZ;
+  }
+  function endMs(it) { return !it.time ? startMs(it) + DAY - 1000 : startMs(it) + 3 * 60 * 60 * 1000; }
+  function kstToday(now) {
+    var t = new Date(now.getTime() + TZ);
+    return { y: t.getUTCFullYear(), mo: t.getUTCMonth() + 1, d: t.getUTCDate() };
+  }
+  function todayKey(now) {
+    var t = kstToday(now);
+    return t.y + "-" + pad(t.mo) + "-" + pad(t.d);
+  }
+  function diffDays(it, now) {
+    var p = dateParts(it.date);
+    if (!p) return 0;
+    var t = kstToday(now);
+    return dayNum(p.y, p.mo, p.d) - dayNum(t.y, t.mo, t.d);
+  }
+  function dLabel(diff) { return diff > 0 ? "D-" + diff : (diff === 0 ? "D-DAY" : "D+" + (-diff)); }
+  function statusOf(it, now) {
+    var n = now.getTime();
+    return n < startMs(it) ? "upcoming" : (n <= endMs(it) ? "ongoing" : "past");
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function isAnnivText(t) {
+    var s = String(t || "");
+    return s.indexOf("주년") >= 0 || s.indexOf("생일") >= 0 || s.indexOf("기념일") >= 0;
+  }
+  function normalize(x, isUser) {
+    var id = x.id ? String(x.id) : ("extra-" + String(x.date).slice(0, 10) + "-" + String(x.title).slice(0, 12));
+    return {
+      id: id,
+      date: String(x.date).slice(0, 10),
+      time: x.time ? String(x.time).slice(0, 5) : "",
+      title: String(x.title),
+      venue: x.venue ? String(x.venue) : "",
+      note: x.note ? String(x.note) : "",
+      url: x.url ? String(x.url) : "",
+      kind: (x.type === "anniversary" || x.kind === "anniversary" || isAnnivText(x.title)) ? "anniversary" : "schedule",
+      userAdded: !!isUser
+    };
+  }
+  function loadJsonArray(key, isUser) {
+    var raw = lsGet(key);
+    if (!raw) return [];
+    var arr = null;
+    try { arr = JSON.parse(raw); } catch (e) { return []; }
+    if (!arr || Object.prototype.toString.call(arr) !== "[object Array]") return [];
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var x = arr[i];
+      if (!x || !x.date || !x.title || !dateParts(x.date)) continue;
+      out.push(normalize(x, isUser));
+    }
+    return out;
+  }
+  function allItems() {
+    var map = {}, order = [], i;
+    for (i = 0; i < BASE.length; i++) { map[BASE[i].id] = BASE[i]; order.push(BASE[i].id); }
+    var extra = loadJsonArray("extra_schedules", false);
+    for (i = 0; i < extra.length; i++) {
+      if (!Object.prototype.hasOwnProperty.call(map, extra[i].id)) order.push(extra[i].id);
+      map[extra[i].id] = extra[i];
+    }
+    var mine = loadJsonArray("user_schedules", true);
+    for (i = 0; i < mine.length; i++) {
+      if (!Object.prototype.hasOwnProperty.call(map, mine[i].id)) order.push(mine[i].id);
+      map[mine[i].id] = mine[i];
+    }
+    var list = [];
+    for (i = 0; i < order.length; i++) list.push(map[order[i]]);
+    list.sort(function (a, b) { return startMs(a) - startMs(b) || (a.id < b.id ? -1 : 1); });
+    return list;
+  }
+
+  var PRESALE_MS = Date.UTC(2026, 11, 21, 20, 0, 0) - TZ;
+  var GENERAL_MS = Date.UTC(2026, 11, 22, 20, 0, 0) - TZ;
+  function updateTicketingClock() {
+    var now = Date.now();
+    var target = now < PRESALE_MS ? PRESALE_MS : GENERAL_MS;
+    var labelEl = document.getElementById("tkLabel");
+    var dateEl = document.getElementById("tkDate");
+    var clockEl = document.getElementById("tkClock");
+    if (now < PRESALE_MS) {
+      labelEl.textContent = "팬미팅 선예매 오픈까지";
+      dateEl.textContent = "12.21 (월) 20:00";
+    } else if (now < GENERAL_MS) {
+      labelEl.textContent = "팬미팅 일반예매 오픈까지";
+      dateEl.textContent = "12.22 (화) 20:00";
+    } else {
+      labelEl.textContent = "티켓 예매 진행 중";
+      dateEl.textContent = "티켓링크";
+      clockEl.textContent = "예매 오픈됨";
+      return;
+    }
+    var diff = Math.max(0, Math.floor((target - now) / 1000));
+    var d = Math.floor(diff / 86400);
+    var h = Math.floor((diff % 86400) / 3600);
+    var m = Math.floor((diff % 3600) / 60);
+    var s = diff % 60;
+    clockEl.textContent = d + "일 " + pad(h) + ":" + pad(m) + ":" + pad(s);
+  }
+
+  function isGoing(id) { return lsGet("going_" + id) === "1"; }
+  function goingBtn(id) {
+    var on = isGoing(id);
+    return '<button type="button" class="going" data-going="' + esc(id) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+      '<span class="box" aria-hidden="true">✓</span>참여</button>';
+  }
+  function syncGoing() {
+    var btns = document.querySelectorAll("[data-going]");
+    for (var i = 0; i < btns.length; i++) {
+      var id = btns[i].getAttribute("data-going");
+      btns[i].setAttribute("aria-pressed", isGoing(id) ? "true" : "false");
+    }
+  }
+  function toggleGoing(id) {
+    var on = isGoing(id);
+    lsSet("going_" + id, on ? "0" : "1");
+    syncGoing();
+  }
+
+  function mainTabNow() {
+    var t = null;
+    try { t = sessionStorage.getItem("main_tab"); } catch (e) { t = null; }
+    return (t === "media" || t === "members" || t === "prep") ? t : "schedule";
+  }
+  function setMainTab(t) {
+    try { sessionStorage.setItem("main_tab", t); } catch (e) {}
+    syncMainTabs();
+  }
+  function syncMainTabs() {
+    var cur = mainTabNow();
+    var tabs = document.querySelectorAll("[data-main-tab]");
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].setAttribute("aria-selected", tabs[i].getAttribute("data-main-tab") === cur ? "true" : "false");
+    }
+    var panels = ["schedule", "media", "members", "prep"];
+    for (var j = 0; j < panels.length; j++) {
+      var el = document.getElementById("panel-" + panels[j]);
+      if (el) {
+        if (panels[j] === cur) el.removeAttribute("hidden");
+        else el.setAttribute("hidden", "");
+      }
+    }
+  }
+
+  function filterNow() {
+    var f = null;
+    try { f = sessionStorage.getItem("filter"); } catch (e) { f = null; }
+    return (f === "upcoming" || f === "anniv") ? f : "all";
+  }
+  function setFilter(f) {
+    try { sessionStorage.setItem("filter", f); } catch (e) {}
+    syncTabs();
+  }
+  function syncTabs() {
+    var f = filterNow();
+    var tabs = document.querySelectorAll("[data-filter]");
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].setAttribute("aria-selected", tabs[i].getAttribute("data-filter") === f ? "true" : "false");
+    }
+  }
+
+  var calYear = 2026, calMonth = 12, selectedDate = null;
+
+  function renderCalendar(list, now) {
+    document.getElementById("calTitle").textContent = calYear + "년 " + calMonth + "월";
+    var byDate = {};
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i].date;
+      if (!byDate[d]) byDate[d] = [];
+      byDate[d].push(list[i]);
+    }
+    var tk = todayKey(now);
+    var firstDow = new Date(Date.UTC(calYear, calMonth - 1, 1)).getUTCDay();
+    var lastDay = new Date(Date.UTC(calYear, calMonth, 0)).getUTCDate();
+    var html = "";
+    for (var w = 0; w < 7; w++) html += '<span class="cal-dow">' + DOW[w] + '</span>';
+    for (var b = 0; b < firstDow; b++) html += '<span class="cal-day empty" aria-hidden="true"></span>';
+    for (var day = 1; day <= lastDay; day++) {
+      var ds = calYear + "-" + pad(calMonth) + "-" + pad(day);
+      var dow = (firstDow + day - 1) % 7;
+      var cls = "cal-day";
+      if (dow === 0) cls += " sun";
+      if (ds === tk) cls += " today";
+      if (ds === selectedDate) cls += " selected";
+      var evs = byDate[ds] || [];
+      var dots = "";
+      for (var k = 0; k < Math.min(evs.length, 3); k++) {
+        dots += '<span class="cal-dot' + (evs[k].kind === "anniversary" ? " anniv" : "") + '"></span>';
+      }
+      html += '<button type="button" class="' + cls + '" data-cal-date="' + ds + '">' +
+        '<span class="cal-num">' + day + '</span>' +
+        '<span class="cal-dots">' + dots + '</span></button>';
+    }
+    document.getElementById("calGrid").innerHTML = html;
+  }
+
+  function renderList(list, now) {
+    var host = document.getElementById("list");
+    var f = filterNow();
+    var items = [];
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (selectedDate) {
+        if (it.date !== selectedDate) continue;
+      } else {
+        if (f === "upcoming" && statusOf(it, now) === "past") continue;
+        if (f === "anniv" && it.kind !== "anniversary") continue;
+      }
+      items.push(it);
+    }
+    if (!items.length) {
+      host.innerHTML = '<li class="empty">' + (selectedDate ? esc(selectedDate) + " 일정이 없습니다." : "표시할 일정이 없습니다.") + '</li>';
+      return;
+    }
+    var html = "";
+    for (var j = 0; j < items.length; j++) {
+      var s = items[j];
+      var p = dateParts(s.date) || { y: 0, mo: 0, d: 0 };
+      var st = statusOf(s, now);
+      var diff = diffDays(s, now);
+      var chips = s.time ? '<span class="chip">' + esc(s.time) + "</span>" : '<span class="chip">종일</span>';
+      if (s.kind === "anniversary") chips += '<span class="chip anniv">기념일</span>';
+      if (st === "past") chips += '<span class="chip">지난 일정</span>';
+      else if (diff === 0) chips += '<span class="chip today">D-DAY</span>';
+      else chips += '<span class="chip dday">' + dLabel(diff) + "</span>";
+
+      html += '<li class="sched' + (st === "past" ? " past" : "") + '">';
+      html += '<div class="dbox"><span class="dm">' + p.mo + '월</span><span class="dd">' + p.d + '</span><span class="dw">' + dowOf(p) + '</span></div>';
+      html += '<div class="sbody"><div class="chips">' + chips + '</div>';
+      html += '<p class="stitle">' + esc(s.title) + '</p>';
+      if (s.venue) html += '<p class="smeta">' + esc(s.venue) + '</p>';
+      if (s.note) html += '<p class="snote">' + esc(s.note) + '</p>';
+      html += '<div class="sfoot">' + goingBtn(s.id);
+      if (s.url && /^https?:\/\//i.test(s.url)) html += '<a class="reflink" href="' + esc(s.url) + '">공지 보기 ↗</a>';
+      if (s.userAdded) html += '<button type="button" class="del-sched" data-del-sched="' + esc(s.id) + '">삭제</button>';
+      html += '</div></div></li>';
+    }
+    host.innerHTML = html;
+  }
+
+  function renderMembers() {
+    var host = document.getElementById("memberCards");
+    var html = "";
+    for (var i = 0; i < MEMBERS.length; i++) {
+      var m = MEMBERS[i];
+      html += '<li><button type="button" class="member-card-btn" data-member="' + esc(m.id) + '" aria-expanded="false" aria-haspopup="dialog" aria-label="' + esc(m.real) + ' 활동 보기">';
+      html += '<img class="m-ava" src="' + esc(m.img) + '" alt="' + esc(m.real) + '">';
+      html += '<span class="m-info"><span class="m-name">' + esc(m.name) + ' <small>' + esc(m.real) + '</small></span>';
+      html += '<span class="m-role">' + esc(m.role) + '</span></span>';
+      html += '<span class="m-arrow" aria-hidden="true">›</span></button></li>';
+    }
+    host.innerHTML = html;
+  }
+
+  function renderVote() {
+    var tk = todayKey(new Date());
+    var on = lsGet("vote_" + tk) === "1";
+    var btn = document.getElementById("voteTodayBtn");
+    var txt = document.getElementById("voteTodayTxt");
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    txt.textContent = on ? "오늘 완료" : "오늘 투표";
+    var count = 0;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf("vote_") === 0 && localStorage.getItem(k) === "1") count++;
+      }
+    } catch (e) {}
+    document.getElementById("voteStreak").textContent = "누적 " + count + "일";
+  }
+
+  function customItems() {
+    var out = [], ls = null;
+    try { ls = localStorage; } catch (e) { return out; }
+    for (var i = 0; i < ls.length; i++) {
+      var k = ls.key(i);
+      if (!k || k.indexOf("custom_") !== 0) continue;
+      var obj = null;
+      try { obj = JSON.parse(ls.getItem(k)); } catch (e) { obj = null; }
+      if (!obj || typeof obj.text !== "string") continue;
+      out.push({ key: k, text: obj.text, done: obj.done ? 1 : 0 });
+    }
+    out.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
+    return out;
+  }
+  function customText(key) {
+    var obj = null;
+    try { obj = JSON.parse(lsGet(key)); } catch (e) { obj = null; }
+    return obj && typeof obj.text === "string" ? obj.text : "";
+  }
+  function chkRow(key, label, on, custom) {
+    var id = "cb_" + String(key).replace(/[^a-zA-Z0-9_-]/g, "_");
+    var attr = custom ? ' data-custom="' + esc(key) + '"' : ' data-chk="' + esc(key) + '"';
+    return '<li class="chkrow"><label class="chkmain" for="' + id + '">' +
+      '<input type="checkbox" id="' + id + '"' + attr + (on ? " checked" : "") + '>' +
+      '<span class="chkbox" aria-hidden="true"><span class="tick">✓</span></span>' +
+      '<span class="chklabel">' + esc(label) + '</span></label>' +
+      (custom ? '<button type="button" class="del" data-del="' + esc(key) + '" aria-label="삭제">×</button>' : "") +
+      '</li>';
+  }
+  function renderChecks() {
+    var host = document.getElementById("chkList");
+    var html = "", i, done = 0, total = 0;
+    for (i = 0; i < CHECKS.length; i++) {
+      var on = lsGet(CHECKS[i].key) === "1";
+      if (on) done++;
+      total++;
+      html += chkRow(CHECKS[i].key, CHECKS[i].label, on, false);
+    }
+    var cust = customItems();
+    for (i = 0; i < cust.length; i++) {
+      if (cust[i].done === 1) done++;
+      total++;
+      html += chkRow(cust[i].key, cust[i].text, cust[i].done === 1, true);
+    }
+    host.innerHTML = html;
+    document.getElementById("count").textContent = done + " / " + total;
+  }
+
+  var sheetWrap = document.getElementById("sheetWrap");
+  var sheetHeadEl = document.getElementById("sheetHead");
+  var sheetBodyEl = document.getElementById("sheetBody");
+  var openMemberId = null;
+
+  function memberById(id) {
+    for (var i = 0; i < MEMBERS.length; i++) if (MEMBERS[i].id === id) return MEMBERS[i];
+    return null;
+  }
+  function mmdd(s) { var p = dateParts(s); return p ? pad(p.mo) + "." + pad(p.d) : ""; }
+  function openSheet(id) {
+    var m = memberById(id);
+    if (!m) return;
+    openMemberId = id;
+    sheetHeadEl.innerHTML =
+      '<img class="sheet-ava" src="' + esc(m.img) + '" alt="' + esc(m.name) + '">' +
+      '<div class="sheet-title"><h3 id="sheetName">' + esc(m.real) + ' (' + esc(m.name) + ')</h3><p>' + esc(m.role) + '</p></div>' +
+      '<button type="button" class="sheet-close" data-close="1" aria-label="닫기">×</button>';
+
+    var html = '<p class="sheet-sec">방송 · 활동</p><ul class="clist">';
+    for (var i = 0; i < m.items.length; i++) {
+      var it = m.items[i];
+      var dtxt = (it.start && it.end) ? "<b>" + mmdd(it.start) + "</b>~" + mmdd(it.end)
+        : (it.date ? "<b>" + mmdd(it.date) + "</b>" + dowOf(dateParts(it.date)) : '<b>' + esc(it.dc || "·") + '</b>');
+      html += '<li class="crow"><span class="cdate">' + dtxt + '</span><span class="cmain">';
+      if (it.ch) html += '<span class="chips"><span class="chip">' + esc(it.ch) + '</span></span>';
+      html += '<span class="ctitle">' + esc(it.title) + '</span>';
+      if (it.note) html += '<span class="cnote">' + esc(it.note) + '</span>';
+      if (it.url) html += '<a class="clink" href="' + esc(it.url) + '">출처 보기 ↗</a>';
+      html += '</span></li>';
+    }
+    html += '</ul>';
+    sheetBodyEl.innerHTML = html;
+    sheetWrap.removeAttribute("hidden");
+  }
+  function closeSheet() {
+    if (!openMemberId) return;
+    openMemberId = null;
+    sheetWrap.setAttribute("hidden", "");
+  }
+
+  document.addEventListener("click", function (e) {
+    var mt = e.target.closest("[data-main-tab]");
+    if (mt) { setMainTab(mt.getAttribute("data-main-tab")); return; }
+    var mb = e.target.closest("[data-member]");
+    if (mb) { openSheet(mb.getAttribute("data-member")); return; }
+    if (e.target.closest("[data-close]")) { closeSheet(); return; }
+    var g = e.target.closest("[data-going]");
+    if (g) { toggleGoing(g.getAttribute("data-going")); return; }
+    var t = e.target.closest("[data-filter]");
+    if (t) {
+      selectedDate = null;
+      setFilter(t.getAttribute("data-filter"));
+      var all = allItems(), now = new Date();
+      renderCalendar(all, now);
+      renderList(all, now);
+      return;
+    }
+    var cd = e.target.closest("[data-cal-date]");
+    if (cd) {
+      var clicked = cd.getAttribute("data-cal-date");
+      selectedDate = (selectedDate === clicked) ? null : clicked;
+      var all = allItems(), now = new Date();
+      renderCalendar(all, now);
+      renderList(all, now);
+      return;
+    }
+    var d = e.target.closest("[data-del]");
+    if (d) { lsDel(d.getAttribute("data-del")); renderChecks(); return; }
+    var ds = e.target.closest("[data-del-sched]");
+    if (ds) {
+      var id = ds.getAttribute("data-del-sched");
+      var arr = loadJsonArray("user_schedules", true).filter(function (x) { return x.id !== id; });
+      lsSet("user_schedules", JSON.stringify(arr));
+      renderList(allItems(), new Date());
+      return;
+    }
+    var vt = e.target.closest("[data-venue]");
+    if (vt) {
+      var k = vt.getAttribute("data-venue");
+      var v = VENUES[k];
+      if (!v) return;
+      var btns = document.querySelectorAll("[data-venue]");
+      for (var i = 0; i < btns.length; i++) btns[i].setAttribute("aria-selected", btns[i].getAttribute("data-venue") === k ? "true" : "false");
+      document.getElementById("venueAddr").textContent = v.addr;
+      document.getElementById("venueMap").setAttribute("src", v.src);
+      document.getElementById("venueGoogle").setAttribute("href", v.google);
+      document.getElementById("venueKakao").setAttribute("href", v.kakao);
+    }
+  });
+
+  document.getElementById("toggleAddSched").addEventListener("click", function () {
+    var form = document.getElementById("addSchedForm");
+    var open = form.hasAttribute("hidden");
+    if (open) form.removeAttribute("hidden");
+    else form.setAttribute("hidden", "");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+
+  document.getElementById("addSchedForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var date = document.getElementById("newDate").value;
+    var time = document.getElementById("newTime").value;
+    var title = document.getElementById("newTitle").value.replace(/^\s+|\s+$/g, "");
+    var venue = document.getElementById("newVenue").value.replace(/^\s+|\s+$/g, "");
+    if (!date || !title) return;
+    var arr = loadJsonArray("user_schedules", true);
+    arr.push({ id: "my-" + Date.now(), date: date, time: time, title: title, venue: venue });
+    lsSet("user_schedules", JSON.stringify(arr));
+    this.reset();
+    this.setAttribute("hidden", "");
+    document.getElementById("toggleAddSched").setAttribute("aria-expanded", "false");
+    renderList(allItems(), new Date());
+  });
+
+  document.getElementById("voteTodayBtn").addEventListener("click", function () {
+    var tk = todayKey(new Date());
+    var on = lsGet("vote_" + tk) === "1";
+    lsSet("vote_" + tk, on ? "0" : "1");
+    renderVote();
+  });
+
+  document.getElementById("chkList").addEventListener("change", function (e) {
+    var el = e.target;
+    if (el.hasAttribute("data-chk")) {
+      lsSet(el.getAttribute("data-chk"), el.checked ? "1" : "0");
+      renderChecks();
+    } else if (el.hasAttribute("data-custom")) {
+      var k = el.getAttribute("data-custom");
+      lsSet(k, JSON.stringify({ text: customText(k), done: el.checked ? 1 : 0 }));
+      renderChecks();
+    }
+  });
+
+  document.getElementById("addForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var inp = document.getElementById("addInput");
+    var txt = inp.value.replace(/^\s+|\s+$/g, "");
+    if (!txt) return;
+    lsSet("custom_" + Date.now(), JSON.stringify({ text: txt, done: 0 }));
+    inp.value = "";
+    renderChecks();
+  });
+
+  var memoEl = document.getElementById("memo");
+  memoEl.value = lsGet("memo") || "";
+  memoEl.addEventListener("input", function () { lsSet("memo", memoEl.value); });
+
+  document.getElementById("calPrev").addEventListener("click", function () {
+    calMonth--;
+    if (calMonth < 1) { calMonth = 12; calYear--; }
+    renderCalendar(allItems(), new Date());
+  });
+  document.getElementById("calNext").addEventListener("click", function () {
+    calMonth++;
+    if (calMonth > 12) { calMonth = 1; calYear++; }
+    renderCalendar(allItems(), new Date());
+  });
+
+  syncMainTabs();
+  syncTabs();
+  renderMembers();
+  var initNow = new Date(), initAll = allItems();
+  renderCalendar(initAll, initNow);
+  renderList(initAll, initNow);
+  syncGoing();
+  renderVote();
+  renderChecks();
+  updateTicketingClock();
+  setInterval(updateTicketingClock, 1000);
+
+  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function(){}); }
+})();
+</script>
+</body>
+</html>
