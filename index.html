@@ -130,41 +130,48 @@
     cursor: pointer;
   }
 
-  /* ── 하단 고정 탭 바 (iOS 스타일) ──────────────────────── */
+  /* ── 하단 플로팅 알약 탭 바 ─────────────────────────────── */
   .main-tabs {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left: 16px;
+    right: 16px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    max-width: 520px;
+    margin: 0 auto;
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
-    padding: 6px 10px max(8px, env(safe-area-inset-bottom));
-    background: rgba(255, 255, 255, .9);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-    border-top: 1px solid var(--line);
+    padding: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .88);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, .12);
   }
   @media (prefers-color-scheme: dark) {
-    .main-tabs { background: rgba(28, 28, 30, .9); }
+    .main-tabs {
+      background: rgba(34, 34, 38, .88);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .55);
+    }
   }
   .main-tab {
-    min-height: 44px;
+    min-height: 40px;
     border: 0;
     background: transparent;
     color: var(--muted);
     font: inherit;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
-    padding: 6px 4px;
-    border-radius: 10px;
+    padding: 6px 2px;
+    border-radius: 999px;
     cursor: pointer;
     white-space: nowrap;
   }
   .main-tab[aria-selected="true"] {
-    background: var(--soft);
-    color: var(--ink);
+    background: var(--accent);
+    color: var(--accent-fg);
     font-weight: 700;
   }
 
@@ -640,14 +647,31 @@
   </section>
 
   <nav class="main-tabs" role="tablist" aria-label="메뉴">
-    <button type="button" class="main-tab" role="tab" id="tab-schedule" data-main-tab="schedule" aria-controls="panel-schedule" aria-selected="true">일정</button>
+    <button type="button" class="main-tab" role="tab" id="tab-schedule" data-main-tab="schedule" aria-controls="panel-schedule" aria-selected="true">달력</button>
+    <button type="button" class="main-tab" role="tab" id="tab-all" data-main-tab="all" aria-controls="panel-all" aria-selected="false">전체</button>
     <button type="button" class="main-tab" role="tab" id="tab-media" data-main-tab="media" aria-controls="panel-media" aria-selected="false">공연장</button>
     <button type="button" class="main-tab" role="tab" id="tab-members" data-main-tab="members" aria-controls="panel-members" aria-selected="false">멤버</button>
     <button type="button" class="main-tab" role="tab" id="tab-prep" data-main-tab="prep" aria-controls="panel-prep" aria-selected="false">투표·메모</button>
   </nav>
 
-  <!-- 1. 일정 -->
+  <!-- 1. 달력 (날짜별 일정) -->
   <section class="panel" id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule">
+    <section class="cal-card" aria-label="월간 달력">
+      <div class="cal-head">
+        <span class="cal-title" id="calTitle">2026년 12월</span>
+        <div class="cal-nav">
+          <button type="button" class="cal-btn" id="calPrev" aria-label="이전 달">‹</button>
+          <button type="button" class="cal-btn" id="calNext" aria-label="다음 달">›</button>
+        </div>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </section>
+
+    <ul class="list" id="calDayList"></ul>
+  </section>
+
+  <!-- 2. 전체 스케줄 -->
+  <section class="panel" id="panel-all" role="tabpanel" aria-labelledby="tab-all" hidden>
     <article class="poster-card">
       <img class="poster-img" src="img/fanmeet-poster.jpg" alt="FROMIS ON AIR 친구 팬미팅 포스터">
       <div class="poster-body">
@@ -663,17 +687,6 @@
         </div>
       </div>
     </article>
-
-    <section class="cal-card" aria-label="월간 달력">
-      <div class="cal-head">
-        <span class="cal-title" id="calTitle">2026년 12월</span>
-        <div class="cal-nav">
-          <button type="button" class="cal-btn" id="calPrev" aria-label="이전 달">‹</button>
-          <button type="button" class="cal-btn" id="calNext" aria-label="다음 달">›</button>
-        </div>
-      </div>
-      <div class="cal-grid" id="calGrid"></div>
-    </section>
 
     <div class="sched-bar">
       <div class="sub-tabs" role="tablist" aria-label="일정 필터">
@@ -1001,7 +1014,7 @@
   function mainTabNow() {
     var t = null;
     try { t = sessionStorage.getItem("main_tab"); } catch (e) { t = null; }
-    return (t === "media" || t === "members" || t === "prep") ? t : "schedule";
+    return (t === "all" || t === "media" || t === "members" || t === "prep") ? t : "schedule";
   }
   function setMainTab(t) {
     try { sessionStorage.setItem("main_tab", t); } catch (e) {}
@@ -1013,7 +1026,7 @@
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].setAttribute("aria-selected", tabs[i].getAttribute("data-main-tab") === cur ? "true" : "false");
     }
-    var panels = ["schedule", "media", "members", "prep"];
+    var panels = ["schedule", "all", "media", "members", "prep"];
     for (var j = 0; j < panels.length; j++) {
       var el = document.getElementById("panel-" + panels[j]);
       if (el) {
@@ -1040,7 +1053,41 @@
     }
   }
 
-  var calYear = 2026, calMonth = 12, selectedDate = null;
+  var calYear = 2026, calMonth = 12, selectedDate = todayKey(new Date());
+  (function initCalMonth() {
+    var t = kstToday(new Date());
+    calYear = t.y; calMonth = t.mo;
+  })();
+
+  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function(){}); }
+
+  function renderSchedRows(items, now, emptyMsg) {
+    if (!items.length) return '<li class="empty">' + esc(emptyMsg) + '</li>';
+    var html = "";
+    for (var j = 0; j < items.length; j++) {
+      var s = items[j];
+      var p = dateParts(s.date) || { y: 0, mo: 0, d: 0 };
+      var st = statusOf(s, now);
+      var diff = diffDays(s, now);
+      var chips = s.time ? '<span class="chip">' + esc(s.time) + "</span>" : '<span class="chip">종일</span>';
+      if (s.kind === "anniversary") chips += '<span class="chip anniv">기념일</span>';
+      if (st === "past") chips += '<span class="chip">지난 일정</span>';
+      else if (diff === 0) chips += '<span class="chip today">D-DAY</span>';
+      else chips += '<span class="chip dday">' + dLabel(diff) + "</span>";
+
+      html += '<li class="sched' + (st === "past" ? " past" : "") + '">';
+      html += '<div class="dbox"><span class="dm">' + p.mo + '월</span><span class="dd">' + p.d + '</span><span class="dw">' + dowOf(p) + '</span></div>';
+      html += '<div class="sbody"><div class="chips">' + chips + '</div>';
+      html += '<p class="stitle">' + esc(s.title) + '</p>';
+      if (s.venue) html += '<p class="smeta">' + esc(s.venue) + '</p>';
+      if (s.note) html += '<p class="snote">' + esc(s.note) + '</p>';
+      html += '<div class="sfoot">' + goingBtn(s.id);
+      if (s.url && /^https?:\/\//i.test(s.url)) html += '<a class="reflink" href="' + esc(s.url) + '">공지 보기 ↗</a>';
+      if (s.userAdded) html += '<button type="button" class="del-sched" data-del-sched="' + esc(s.id) + '">삭제</button>';
+      html += '</div></div></li>';
+    }
+    return html;
+  }
 
   function renderCalendar(list, now) {
     document.getElementById("calTitle").textContent = calYear + "년 " + calMonth + "월";
@@ -1073,6 +1120,8 @@
         '<span class="cal-dots">' + dots + '</span></button>';
     }
     document.getElementById("calGrid").innerHTML = html;
+    var dayItems = byDate[selectedDate] || [];
+    document.getElementById("calDayList").innerHTML = renderSchedRows(dayItems, now, selectedDate + " 일정이 없습니다.");
   }
 
   function renderList(list, now) {
@@ -1081,42 +1130,11 @@
     var items = [];
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
-      if (selectedDate) {
-        if (it.date !== selectedDate) continue;
-      } else {
-        if (f === "upcoming" && statusOf(it, now) === "past") continue;
-        if (f === "anniv" && it.kind !== "anniversary") continue;
-      }
+      if (f === "upcoming" && statusOf(it, now) === "past") continue;
+      if (f === "anniv" && it.kind !== "anniversary") continue;
       items.push(it);
     }
-    if (!items.length) {
-      host.innerHTML = '<li class="empty">' + (selectedDate ? esc(selectedDate) + " 일정이 없습니다." : "표시할 일정이 없습니다.") + '</li>';
-      return;
-    }
-    var html = "";
-    for (var j = 0; j < items.length; j++) {
-      var s = items[j];
-      var p = dateParts(s.date) || { y: 0, mo: 0, d: 0 };
-      var st = statusOf(s, now);
-      var diff = diffDays(s, now);
-      var chips = s.time ? '<span class="chip">' + esc(s.time) + "</span>" : '<span class="chip">종일</span>';
-      if (s.kind === "anniversary") chips += '<span class="chip anniv">기념일</span>';
-      if (st === "past") chips += '<span class="chip">지난 일정</span>';
-      else if (diff === 0) chips += '<span class="chip today">D-DAY</span>';
-      else chips += '<span class="chip dday">' + dLabel(diff) + "</span>";
-
-      html += '<li class="sched' + (st === "past" ? " past" : "") + '">';
-      html += '<div class="dbox"><span class="dm">' + p.mo + '월</span><span class="dd">' + p.d + '</span><span class="dw">' + dowOf(p) + '</span></div>';
-      html += '<div class="sbody"><div class="chips">' + chips + '</div>';
-      html += '<p class="stitle">' + esc(s.title) + '</p>';
-      if (s.venue) html += '<p class="smeta">' + esc(s.venue) + '</p>';
-      if (s.note) html += '<p class="snote">' + esc(s.note) + '</p>';
-      html += '<div class="sfoot">' + goingBtn(s.id);
-      if (s.url && /^https?:\/\//i.test(s.url)) html += '<a class="reflink" href="' + esc(s.url) + '">공지 보기 ↗</a>';
-      if (s.userAdded) html += '<button type="button" class="del-sched" data-del-sched="' + esc(s.id) + '">삭제</button>';
-      html += '</div></div></li>';
-    }
-    host.innerHTML = html;
+    host.innerHTML = renderSchedRows(items, now, "표시할 일정이 없습니다.");
   }
 
   function renderMembers() {
@@ -1249,20 +1267,14 @@
     if (g) { toggleGoing(g.getAttribute("data-going")); return; }
     var t = e.target.closest("[data-filter]");
     if (t) {
-      selectedDate = null;
       setFilter(t.getAttribute("data-filter"));
-      var all = allItems(), now = new Date();
-      renderCalendar(all, now);
-      renderList(all, now);
+      renderList(allItems(), new Date());
       return;
     }
     var cd = e.target.closest("[data-cal-date]");
     if (cd) {
-      var clicked = cd.getAttribute("data-cal-date");
-      selectedDate = (selectedDate === clicked) ? null : clicked;
-      var all = allItems(), now = new Date();
-      renderCalendar(all, now);
-      renderList(all, now);
+      selectedDate = cd.getAttribute("data-cal-date");
+      renderCalendar(allItems(), new Date());
       return;
     }
     var d = e.target.closest("[data-del]");
@@ -1272,6 +1284,7 @@
       var id = ds.getAttribute("data-del-sched");
       var arr = loadJsonArray("user_schedules", true).filter(function (x) { return x.id !== id; });
       lsSet("user_schedules", JSON.stringify(arr));
+      renderCalendar(allItems(), new Date());
       renderList(allItems(), new Date());
       return;
     }
@@ -1310,6 +1323,7 @@
     this.reset();
     this.setAttribute("hidden", "");
     document.getElementById("toggleAddSched").setAttribute("aria-expanded", "false");
+    renderCalendar(allItems(), new Date());
     renderList(allItems(), new Date());
   });
 
@@ -1368,8 +1382,6 @@
   renderChecks();
   updateTicketingClock();
   setInterval(updateTicketingClock, 1000);
-
-  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function(){}); }
 })();
 </script>
 </body>
